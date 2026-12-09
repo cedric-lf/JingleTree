@@ -45,7 +45,7 @@ const MELS=[{n:'Jingle Bells',u:240,s:'E5:2 E5:2 E5:4 E5:2 E5:2 E5:4 E5:2 G5:2 C
 const mel=()=>MELS[G.mel||0].s.split(' ');
 const nt=t=>{const p=t.split(':');return{f:F[p[0]],d:+p[1]||2}};
 const offs=(tk,u,L)=>tk.slice(0,L).reduce((a,t)=>a+nt(t).d*u,0);
-const NAMES=['Gremlins','Le Grinch','Kevin seul','Buddy l’Elfe','Polar Express','Jack Skellington','Love Actually','Die Hard','Bad Santa','Mr Scrooge','Casse-Noisette','Rudolph le renne','Christmas Vacation'];
+const NAMES=['Gremlins','Grinch','Mogwaïs','Goonies','McCallisters','Ewoks','Minions','McClanes','Uippee-Ki-Yay','Scrooge','Casse-Noisettes','Rudolph','Yétis'];
 const LAY={2:[1,1],3:[1,2],4:[1,2,1],5:[1,2,2],6:[1,2,3]};
 const WIDE=(n,ri)=>ri===LAY[n].length-1&&(n===2||n===4||n===5);
 let db,code,isHost=false,G={},P={},slot=-1,lp=0,cnt=0,lastRid=0,lastPhase='',seen={},HS={},unsubs=[],bgSeed=-1,ac;
