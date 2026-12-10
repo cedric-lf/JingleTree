@@ -18,6 +18,7 @@ h2{margin:0 0 6px;font-family:Georgia,serif}
 .btn.alt{background:transparent;border:2px solid var(--gold);color:var(--gold)}
 .btn[disabled]{opacity:.4}
 input{font-size:22px;padding:12px;border-radius:12px;border:2px solid var(--gold);background:#0a3a28;color:var(--ink);text-align:center;width:100%}
+input::placeholder{color:var(--ink);opacity:.45}
 .code{font-size:56px;letter-spacing:10px;font-weight:700;color:var(--gold);font-family:Georgia,serif}
 .small{opacity:.8;font-size:14px}
 .row{display:flex;gap:10px;justify-content:center}
@@ -83,7 +84,7 @@ function blink(s,i){if(s===slot){const k=nt(mel()[i]);tone(k.f,0,k.d*MELS[G.mel|
 const show=h=>{ui.innerHTML=h;document.body.style.touchAction=h.includes('<h1>')?'none':'manipulation'};
 const pill=t=>{const p=$('#pill');p.hidden=!t;p.textContent=t||''};
 function home(){leave();setBg(1);pill();show(`<h1>Jingle<br>Tree</h1><p class="small">Pose ton téléphone à plat pour former un sapin de Noël et suis les instructions.</p><div class="card"><button class="btn" onclick="hostForm()">Lancer une partie</button><button class="btn" onclick="joinForm()">Rejoindre une partie</button><button class="btn alt" onclick="scoresScreen()">Meilleurs scores</button></div>`)}
-function hostForm(){show(`<div class="card"><h2>Ton équipe</h2><div class="field"><input id="tn" maxlength="20" placeholder="Nom de l’équipe" value="Gremlins"><button class="dice" type="button" aria-label="Tirer un nom au hasard" onclick="dice(this)">🎲</button></div><div id="hm" class="small" style="color:var(--gold)"></div><button class="btn" onclick="createGame()">Créer la partie</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
+function hostForm(){show(`<div class="card"><h2>Ton équipe</h2><div class="field"><input id="tn" maxlength="20" placeholder="Nom de ton équipe"><button class="dice" type="button" aria-label="Tirer un nom au hasard" onclick="dice(this)">🎲</button></div><div id="hm" class="small" style="color:var(--gold)"></div><button class="btn" onclick="createGame()">Créer la partie</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
 function joinForm(msg){show(`<div class="card"><h2>Rejoindre</h2><input id="cd" maxlength="4" placeholder="CODE" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:8px"><div class="small" style="color:var(--gold)">${msg||'Saisis le code affiché sur l’écran du chef d’orchestre.'}</div><button class="btn" onclick="joinGame()">Rejoindre</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
 async function scoreCards(){let r;try{const q=await db.collection('scores').orderBy('score','desc').limit(200).get();r=q.docs.map(d=>d.data())}catch(e){return'<div class="small">Scores indisponibles.</div>'}
  const card=(t,m)=>{const l=(m<0?r:r.filter(v=>(v.mel||0)===m)).slice(0,10);return`<section class="sc"><b>${t}</b>${l.length?'<ol>'+l.map((v,i)=>`<li><span>${i+1}. ${esc(v.team)}${m<0?` <span class="small">· ${esc(MELS[v.mel||0].n)}</span>`:''}</span><b>${esc(v.score)}</b></li>`).join('')+'</ol>':'<div class="small">Aucun score pour l’instant.</div>'}</section>`};
@@ -100,7 +101,7 @@ async function nameTaken(t){const k=t.toLowerCase();try{const[a,b]=await Promise
  return a.docs.some(d=>String(d.data().team).toLowerCase()===k)||b.docs.some(d=>{const v=d.data();return v.phase!=='over'&&Date.now()-(v.ts||0)<10800000&&String(v.team).toLowerCase()===k})}catch(e){return false}}
 async function cancelGame(){const c=code,ids=Object.keys(P);leave();home();try{await Promise.all(ids.map(id=>db.doc(`games/${c}/players/${id}`).delete()));await db.doc('games/'+c).delete()}catch(e){}}
 async function leaveGame(){const c=code;leave();home();try{await db.doc(`games/${c}/players/${ME}`).delete()}catch(e){}}
-async function createGame(){unlock();const team=$('#tn').value.trim()||'Les Lutins';if(await nameTaken(team)){$('#hm').textContent='Ce nom d’équipe existe déjà, choisis-en un autre.';return}leave();const A='ABCDEFGHJKLMNPQRSTUVWXYZ';code=Array.from({length:4},()=>A[(Math.random()*A.length)|0]).join('');isHost=true;
+async function createGame(){unlock();const team=$('#tn').value.trim();if(!team){$('#hm').textContent='Donne un nom à ton équipe, ou tire le dé.';return}if(await nameTaken(team)){$('#hm').textContent='Ce nom d’équipe existe déjà, choisis-en un autre.';return}leave();const A='ABCDEFGHJKLMNPQRSTUVWXYZ';code=Array.from({length:4},()=>A[(Math.random()*A.length)|0]).join('');isHost=true;
  await gref().set({host:ME,team,phase:'lobby',mel:0,ts:Date.now()});await pref(ME).set({joined:Date.now(),name:team});watch()}
 async function joinGame(){unlock();const c=$('#cd').value.trim().toUpperCase();if(c.length!==4)return joinForm('Le code a 4 lettres.');
  try{const g=await db.doc('games/'+c).get();if(!g.exists)return joinForm('Partie introuvable.');if(g.data().phase!=='lobby')return joinForm('Cette partie a déjà commencé.');
