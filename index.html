@@ -6,7 +6,7 @@
 :root{--ink:#f4ffe9;--card:rgba(6,28,18,.82);--red:#d62839;--gold:#f2c14e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:#06241a;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-#bg{position:fixed;inset:0;width:100%;height:100%}
+#bg{position:fixed;left:0;top:0}
 #bg polygon{animation:tw 12s ease-in-out infinite alternate}
 @keyframes tw{from{opacity:.3}to{opacity:1}}
 #fl{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}
@@ -54,21 +54,24 @@ const offs=(tk,u,L)=>tk.slice(0,L).reduce((a,t)=>a+nt(t).d*u,0);
 const NAMES=['Gremlins','Grinch','Mogwaïs','Goonies','McCallisters','Ewoks','Minions','McClanes','Yippee-Ki-Yay','Scrooge','Casse-Noisettes','Rudolph','Yétis'];
 const LAY={2:[1,1],3:[1,2],4:[1,2,1],5:[1,2,2],6:[1,2,3]};
 const WIDE=(n,ri)=>ri===LAY[n].length-1&&(n===2||n===4||n===5);
-let db,code,isHost=false,G={},P={},slot=-1,lp=0,cnt=0,lastRid=0,lastPhase='',seen={},HS={},unsubs=[],bgSeed=-1,ac;
+let db,code,isHost=false,G={},P={},slot=-1,lp=0,cnt=0,lastRid=0,lastPhase='',seen={},HS={},unsubs=[],bgSeed=-1,bgOri='',bgW=0,bgH=0,ac;
 
 /* ---------- décor : triangles verts, boules rouges, textures ---------- */
 function rng(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
-function setBg(seed){if(seed===bgSeed)return;bgSeed=seed;const r=rng(seed*7919+13),C=6,R=11,w=100/C,h=160/R,gs=['#0f5132','#146c43','#1a7f4b','#0b3d2a','#2a9158','#0d4a30'];let o='';
+function setBg(seed){const W=innerWidth,H=innerHeight,ori=W>H?'L':'P';if(seed===bgSeed&&ori===bgOri&&W<=bgW&&H<=bgH)return;bgSeed=seed;bgOri=ori;
+const K=5.3,w=100/6*K,h=160/11*K,C=Math.ceil((W+40)/w),R=Math.ceil((H+120)/h);bgW=C*w;bgH=R*h;
+const r=rng(seed*7919+13),gs=['#0f5132','#146c43','#1a7f4b','#0b3d2a','#2a9158','#0d4a30'];let o='';
 for(let y=0;y<R;y++)for(let x=0;x<C;x++){const a=x*w,b=y*h,flip=(x+y)%2;
  const t=flip?[[a,b],[a+w,b],[a+w,b+h],[a,b],[a+w,b+h],[a,b+h]]:[[a,b],[a+w,b],[a,b+h],[a+w,b],[a+w,b+h],[a,b+h]];
- for(let k=0;k<2;k++)o+=`<polygon points="${t.slice(k*3,k*3+3).map(p=>p.join(',')).join(' ')}" fill="${gs[(r()*6)|0]}" style="animation-duration:${(4+r()*7).toFixed(1)}s;animation-delay:-${(r()*14).toFixed(1)}s"/>`}
-o+='<g stroke="#9be7b0" stroke-opacity=".25" stroke-width=".4">';
-for(let i=0;i<14;i++){const x=r()*90,y=r()*150;for(let k=0;k<5;k++)o+=`<line x1="${x+k*1.6}" y1="${y}" x2="${x+k*1.6-4}" y2="${y+8}"/>`}
+ for(let k=0;k<2;k++)o+=`<polygon points="${t.slice(k*3,k*3+3).map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="${gs[(r()*6)|0]}" style="animation-duration:${(4+r()*7).toFixed(1)}s;animation-delay:-${(r()*14).toFixed(1)}s"/>`}
+o+='<g stroke="#9be7b0" stroke-opacity=".25" stroke-width="2.1">';
+const nl=Math.max(8,Math.round(14*bgW*bgH/329160));
+for(let i=0;i<nl;i++){const x=r()*bgW*.9,y=r()*bgH*.94;for(let k=0;k<5;k++)o+=`<line x1="${(x+k*8.5).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x+k*8.5-21).toFixed(1)}" y2="${(y+42).toFixed(1)}"/>`}
 o+='</g>';
-const nb=3+((r()*3)|0),B=[];
-for(let i=0;i<nb;i++){let x,y,s,tr=0;do{x=12+r()*76;y=14+r()*132;s=4+r()*4;tr++}while(tr<80&&B.some(b=>Math.hypot(b[0]-x,b[1]-y)<b[2]+s+3));B.push([x,y,s]);
- o+=`<g><polygon points="${x-1.5},${y-s} ${x+1.5},${y-s} ${x},${y-s-2.5}" fill="#f2c14e"/><circle cx="${x}" cy="${y}" r="${s}" fill="#d62839"/><polygon points="${x-s*.7},${y+s*.1} ${x+s*.7},${y+s*.1} ${x},${y+s*.95}" fill="#9d1b2a" opacity=".6"/><circle cx="${x-s*.35}" cy="${y-s*.35}" r="${s*.2}" fill="#fff" opacity=".7"/></g>`}
-$('#bg').innerHTML=o}
+const nb=Math.max(3,Math.round((3+((r()*3)|0))*W*H/329160)),B=[];
+for(let i=0;i<nb;i++){let x,y,s,tr=0;do{x=W*.12+r()*W*.76;y=H*.09+r()*H*.83;s=21+r()*21;tr++}while(tr<80&&B.some(b=>Math.hypot(b[0]-x,b[1]-y)<b[2]+s+16));B.push([x,y,s]);
+ o+=`<g><polygon points="${x-8},${y-s} ${x+8},${y-s} ${x},${y-s-13}" fill="#f2c14e"/><circle cx="${x}" cy="${y}" r="${s}" fill="#d62839"/><polygon points="${x-s*.7},${y+s*.1} ${x+s*.7},${y+s*.1} ${x},${y+s*.95}" fill="#9d1b2a" opacity=".6"/><circle cx="${x-s*.35}" cy="${y-s*.35}" r="${s*.2}" fill="#fff" opacity=".7"/></g>`}
+const bg=$('#bg');bg.setAttribute('viewBox',`0 0 ${bgW} ${bgH}`);bg.setAttribute('width',bgW);bg.setAttribute('height',bgH);bg.setAttribute('preserveAspectRatio','xMinYMin meet');bg.innerHTML=o}
 
 /* ---------- son (Web Audio, aucun fichier) ---------- */
 function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
@@ -162,15 +165,20 @@ function testQuit(){if(T)T.tm.forEach(clearTimeout);T=null;home()}
 /* ---------- neige qui passe d'un écran à l'autre à la fin de la partie ---------- */
 let lastSnow=0,sn=null;
 const rowOf=(n,s)=>{let k=0;for(let r=0;r<LAY[n].length;r++){k+=LAY[n][r];if(s<k)return r}return 0};
+function snowDir(){let a=0;try{if(screen.orientation&&typeof screen.orientation.angle==='number')a=screen.orientation.angle;else if(typeof window.orientation==='number')a=window.orientation}catch(e){}return((Math.round(a/90)*90)%360+360)%360}
 function snowStart(){if(slot<0||!G.n)return;if(sn){sn.on=true;sn.t0=performance.now();return}
  const fall=4.5,delay=rowOf(G.n,slot)*fall*1000;
  const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';document.body.appendChild(c);
- const W=c.width=innerWidth,H=c.height=innerHeight,x=c.getContext('2d');
+ const x=c.getContext('2d');
  sn={on:true,t0:performance.now(),last:performance.now(),fl:[],acc:0};
  const loop=now=>{if(!sn)return;const dt=Math.min(.05,(now-sn.last)/1000);sn.last=now;
-  if(sn.on&&now-sn.t0>delay){sn.acc+=dt*28;while(sn.acc>=1){sn.acc--;sn.fl.push({x:Math.random()*W,y:-8,r:1.5+Math.random()*3.5,v:H/(fall+Math.random()*2.5),a:.55+Math.random()*.45,sw:8+Math.random()*18,p:Math.random()*6.28,f:.5+Math.random()})}}
-  x.clearRect(0,0,W,H);sn.fl=sn.fl.filter(f=>{f.y+=f.v*dt;return f.y<H+12});x.fillStyle='#fff';
-  sn.fl.forEach(f=>{const px=f.x+Math.sin(f.p+now/1000*f.f)*f.sw;x.globalAlpha=f.a*.25;x.beginPath();x.arc(px,f.y,f.r*2.4,0,6.28);x.fill();x.globalAlpha=f.a;x.beginPath();x.arc(px,f.y,f.r,0,6.28);x.fill()});
+  const W=innerWidth,H=innerHeight;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const ang=snowDir(),vert=ang===0||ang===180,L=vert?H:W,Cx=vert?W:H;
+  if(sn.on&&now-sn.t0>delay){sn.acc+=dt*28*Cx/390;while(sn.acc>=1){sn.acc--;sn.fl.push({a:-8,c:Math.random(),r:1.5+Math.random()*3.5,v:L/(fall+Math.random()*2.5),al:.55+Math.random()*.45,sw:8+Math.random()*18,p:Math.random()*6.28,f:.5+Math.random()})}}
+  x.clearRect(0,0,W,H);sn.fl=sn.fl.filter(f=>{f.a+=f.v*dt;return f.a<L+12});x.fillStyle='#fff';
+  sn.fl.forEach(f=>{const cc=f.c*Cx+Math.sin(f.p+now/1000*f.f)*f.sw;let px,py;
+   if(ang===0){px=cc;py=f.a}else if(ang===180){px=cc;py=H-f.a}else if(ang===90){px=f.a;py=cc}else{px=W-f.a;py=cc}
+   x.globalAlpha=f.al*.25;x.beginPath();x.arc(px,py,f.r*2.4,0,6.28);x.fill();x.globalAlpha=f.al;x.beginPath();x.arc(px,py,f.r,0,6.28);x.fill()});
   if(!sn.on&&!sn.fl.length){c.remove();sn=null;return}
   requestAnimationFrame(loop)};
  requestAnimationFrame(loop)}
@@ -185,7 +193,7 @@ addEventListener('click',e=>{if(Date.now()-lastSw<400){e.stopPropagation();e.pre
 addEventListener('keydown',e=>{const d={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R'}[e.key];if(d)secret(d)});
 
 /* ---------- démarrage ---------- */
-setBg(1);
+setBg(1);let bgT;addEventListener('resize',()=>{clearTimeout(bgT);bgT=setTimeout(()=>setBg(bgSeed),150)});
 const FIREBASE_CONFIG={apiKey:"AIzaSyD9bHU9iBkxm4Dw1fMpk0LQKkKQlygtxfQ",authDomain:"jingletree.firebaseapp.com",projectId:"jingletree",storageBucket:"jingletree.firebasestorage.app",messagingSenderId:"283164180680",appId:"1:283164180680:web:12db0b25ee5133b85565fd"};
 try{firebase.initializeApp(FIREBASE_CONFIG);db=firebase.firestore();home()}catch(e){show('<div class="card">Connexion impossible : vérifie ta connexion internet et recharge la page.</div>')}
 </script></body></html>
