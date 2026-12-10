@@ -189,6 +189,11 @@ addEventListener('click',e=>{if(Date.now()-lastSw<400){e.stopPropagation();e.pre
 addEventListener('keydown',e=>{const d={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R'}[e.key];if(d)secret(d)});
 
 /* ---------- démarrage ---------- */
+/* ---------- écran toujours allumé (Wake Lock) ---------- */
+let awake=null,awakeBusy=false;
+async function keepAwake(){if(awake||awakeBusy||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;awakeBusy=true;
+ try{awake=await navigator.wakeLock.request('screen');awake.addEventListener('release',()=>{awake=null})}catch(e){awake=null}awakeBusy=false}
+document.addEventListener('visibilitychange',keepAwake);addEventListener('pointerdown',keepAwake);keepAwake();
 setBg(1);let bgT;addEventListener('resize',()=>{clearTimeout(bgT);bgT=setTimeout(()=>setBg(bgSeed),150)});
 const FIREBASE_CONFIG={apiKey:"AIzaSyD9bHU9iBkxm4Dw1fMpk0LQKkKQlygtxfQ",authDomain:"jingletree.firebaseapp.com",projectId:"jingletree",storageBucket:"jingletree.firebasestorage.app",messagingSenderId:"283164180680",appId:"1:283164180680:web:12db0b25ee5133b85565fd"};
 try{firebase.initializeApp(FIREBASE_CONFIG);db=firebase.firestore();home()}catch(e){show('<div class="card">Connexion impossible : vérifie ta connexion internet et recharge la page.</div>')}
