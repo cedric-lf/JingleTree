@@ -7,10 +7,10 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:#06241a;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #bg{position:fixed;inset:0;width:100%;height:100%}
-#bg polygon{animation:tw 9s ease-in-out infinite alternate}
-@keyframes tw{from{opacity:.8}to{opacity:1}}
+#bg polygon{animation:tw 12s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.3}to{opacity:1}}
 #fl{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}
-#ui{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;text-align:center}
+#ui{position:relative;z-index:2;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;text-align:center}
 h1{font-family:Georgia,serif;font-size:40px;margin:0;line-height:1;text-shadow:0 2px 0 #0008}
 h2{margin:0 0 6px;font-family:Georgia,serif}
 .card{background:var(--card);border-radius:20px;padding:20px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px;backdrop-filter:blur(3px)}
@@ -21,6 +21,12 @@ input{font-size:22px;padding:12px;border-radius:12px;border:2px solid var(--gold
 .code{font-size:56px;letter-spacing:10px;font-weight:700;color:var(--gold);font-family:Georgia,serif}
 .small{opacity:.8;font-size:14px}
 .row{display:flex;gap:10px;justify-content:center}
+.field{position:relative;width:100%}
+.field input{text-align:left;padding-right:56px}
+.dice{position:absolute;top:0;bottom:0;right:8px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0 4px;font-size:40px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dice.roll{animation:diceRoll .5s ease-out}
+@keyframes diceRoll{0%{transform:rotate(0) scale(1)}40%{transform:rotate(200deg) scale(1.25)}100%{transform:rotate(360deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.dice.roll{animation:none}}
 .cell{flex:0 0 64px;height:96px;border-radius:12px;background:#0d4a30;border:2px solid #2a9158;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
 .cell.wide{flex-basis:138px;height:64px}
 .cell.me{background:var(--red);border-color:var(--gold);color:#fff;animation:pulse 1s infinite alternate}
@@ -55,14 +61,12 @@ function rng(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
 function setBg(seed){if(seed===bgSeed)return;bgSeed=seed;const r=rng(seed*7919+13),C=6,R=11,w=100/C,h=160/R,gs=['#0f5132','#146c43','#1a7f4b','#0b3d2a','#2a9158','#0d4a30'];let o='';
 for(let y=0;y<R;y++)for(let x=0;x<C;x++){const a=x*w,b=y*h,flip=(x+y)%2;
  const t=flip?[[a,b],[a+w,b],[a+w,b+h],[a,b],[a+w,b+h],[a,b+h]]:[[a,b],[a+w,b],[a,b+h],[a+w,b],[a+w,b+h],[a,b+h]];
- for(let k=0;k<2;k++)o+=`<polygon points="${t.slice(k*3,k*3+3).map(p=>p.join(',')).join(' ')}" fill="${gs[(r()*6)|0]}" style="animation-delay:-${(r()*12).toFixed(1)}s"/>`}
+ for(let k=0;k<2;k++)o+=`<polygon points="${t.slice(k*3,k*3+3).map(p=>p.join(',')).join(' ')}" fill="${gs[(r()*6)|0]}" style="animation-duration:${(4+r()*7).toFixed(1)}s;animation-delay:-${(r()*14).toFixed(1)}s"/>`}
 o+='<g stroke="#9be7b0" stroke-opacity=".25" stroke-width=".4">';
 for(let i=0;i<14;i++){const x=r()*90,y=r()*150;for(let k=0;k<5;k++)o+=`<line x1="${x+k*1.6}" y1="${y}" x2="${x+k*1.6-4}" y2="${y+8}"/>`}
-o+='</g><g fill="#c8f5d0" fill-opacity=".35">';
-for(let i=0;i<50;i++)o+=`<circle cx="${r()*100}" cy="${r()*160}" r=".6"/>`;
 o+='</g>';
-const nb=3+((r()*3)|0);
-for(let i=0;i<nb;i++){const x=12+r()*76,y=14+r()*132,s=4+r()*4;
+const nb=3+((r()*3)|0),B=[];
+for(let i=0;i<nb;i++){let x,y,s,tr=0;do{x=12+r()*76;y=14+r()*132;s=4+r()*4;tr++}while(tr<80&&B.some(b=>Math.hypot(b[0]-x,b[1]-y)<b[2]+s+3));B.push([x,y,s]);
  o+=`<g><polygon points="${x-1.5},${y-s} ${x+1.5},${y-s} ${x},${y-s-2.5}" fill="#f2c14e"/><circle cx="${x}" cy="${y}" r="${s}" fill="#d62839"/><polygon points="${x-s*.7},${y+s*.1} ${x+s*.7},${y+s*.1} ${x},${y+s*.95}" fill="#9d1b2a" opacity=".6"/><circle cx="${x-s*.35}" cy="${y-s*.35}" r="${s*.2}" fill="#fff" opacity=".7"/></g>`}
 $('#bg').innerHTML=o}
 
@@ -76,19 +80,19 @@ function blink(s,i){if(s===slot){const k=nt(mel()[i]);tone(k.f,0,k.d*MELS[G.mel|
 const show=h=>{ui.innerHTML=h;document.body.style.touchAction=h.includes('<h1>')?'none':'manipulation'};
 const pill=t=>{const p=$('#pill');p.hidden=!t;p.textContent=t||''};
 function home(){leave();setBg(1);pill();show(`<h1>Jingle<br>Tree</h1><p class="small">Pose ton téléphone à plat pour former un sapin de Noël et suis les instructions.</p><div class="card"><button class="btn" onclick="hostForm()">Lancer une partie</button><button class="btn" onclick="joinForm()">Rejoindre une partie</button><button class="btn alt" onclick="scoresScreen()">Meilleurs scores</button></div>`)}
-function hostForm(){show(`<div class="card"><h2>Ton équipe</h2><div class="row"><input id="tn" maxlength="20" placeholder="Nom de l’équipe" value="Gremlins"><button class="btn alt" style="padding:8px 14px" onclick="dice()">🎲</button></div><div id="hm" class="small" style="color:var(--gold)"></div><button class="btn" onclick="createGame()">Créer la partie</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
+function hostForm(){show(`<div class="card"><h2>Ton équipe</h2><div class="field"><input id="tn" maxlength="20" placeholder="Nom de l’équipe" value="Gremlins"><button class="dice" type="button" aria-label="Tirer un nom au hasard" onclick="dice(this)">🎲</button></div><div id="hm" class="small" style="color:var(--gold)"></div><button class="btn" onclick="createGame()">Créer la partie</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
 function joinForm(msg){show(`<div class="card"><h2>Rejoindre</h2><input id="cd" maxlength="4" placeholder="CODE" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:8px"><div class="small" style="color:var(--gold)">${msg||'Saisis le code affiché sur l’écran du chef d’orchestre.'}</div><button class="btn" onclick="joinGame()">Rejoindre</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
 async function scoreCards(){let r;try{const q=await db.collection('scores').orderBy('score','desc').limit(200).get();r=q.docs.map(d=>d.data())}catch(e){return'<div class="small">Scores indisponibles.</div>'}
  const card=(t,m)=>{const l=(m<0?r:r.filter(v=>(v.mel||0)===m)).slice(0,10);return`<section class="sc"><b>${t}</b>${l.length?'<ol>'+l.map((v,i)=>`<li><span>${i+1}. ${esc(v.team)}${m<0?` <span class="small">· ${esc(MELS[v.mel||0].n)}</span>`:''}</span><b>${esc(v.score)}</b></li>`).join('')+'</ol>':'<div class="small">Aucun score pour l’instant.</div>'}</section>`};
  const cs=[card('Tous les scores',-1),...MELS.map((x,i)=>card(x.n,i))];
- return`<div class="snap">${cs.join('')}</div><div class="row" style="gap:6px;margin-top:8px">${cs.map((_,i)=>`<span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--gold);opacity:${i?.3:1}"></span>`).join('')}</div><div class="small">Fait défiler pour changer de chanson</div>`}
+ return`<div class="snap">${cs.join('')}</div><div class="row" style="gap:6px;margin-top:8px">${cs.map((_,i)=>`<span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--gold);opacity:${i?.3:1}"></span>`).join('')}</div><div class="small">Fais défiler pour changer de chanson</div>`}
 async function loadScores(m){const el=$('#sl2');if(!el)return;el.innerHTML='Chargement…';const h=await scoreCards();const e=$('#sl2');if(!e)return;e.innerHTML=h;const sn=e.querySelector('.snap');if(!sn)return;sn.scrollLeft=(m+1)*sn.clientWidth;
  sn.onscroll=()=>{const i=Math.round(sn.scrollLeft/sn.clientWidth);e.querySelectorAll('.dot').forEach((d,k)=>d.style.opacity=k===i?1:.3)}}
-async function scoresScreen(){show(`<div class="card"><h2>🏆 Meilleurs scores</h2><div id="sl2" class="small">Chargement…</div><button class="btn alt" onclick="home()">Retour</button></div>`);loadScores(-1)}
+async function scoresScreen(){show(`<div class="card"><h2>Meilleurs scores</h2><div id="sl2" class="small">Chargement…</div><button class="btn alt" onclick="home()">Retour</button></div>`);loadScores(-1)}
 
 /* ---------- parties ---------- */
 const gref=()=>db.doc('games/'+code), pref=id=>db.doc(`games/${code}/players/${id}`);
-function leave(){unsubs.forEach(u=>u());unsubs=[];code=null;isHost=false;G={};P={};slot=-1;lastRid=0;lastPhase='';seen={};HS={};cnt=0}
+function leave(){snowStop();lastSnow=0;unsubs.forEach(u=>u());unsubs=[];code=null;isHost=false;G={};P={};slot=-1;lastRid=0;lastPhase='';seen={};HS={};cnt=0}
 async function nameTaken(t){const k=t.toLowerCase();try{const[a,b]=await Promise.all([db.collection('scores').limit(500).get(),db.collection('games').limit(200).get()]);
  return a.docs.some(d=>String(d.data().team).toLowerCase()===k)||b.docs.some(d=>{const v=d.data();return v.phase!=='over'&&Date.now()-(v.ts||0)<10800000&&String(v.team).toLowerCase()===k})}catch(e){return false}}
 async function cancelGame(){const c=code,ids=Object.keys(P);leave();home();try{await Promise.all(ids.map(id=>db.doc(`games/${c}/players/${id}`).delete()));await db.doc('games/'+c).delete()}catch(e){}}
@@ -116,12 +120,12 @@ function toLayout(){const ids=Object.keys(P).sort((a,b)=>P[a].joined-P[b].joined
 function startRound(L){HS.level=L;HS.prog=0;HS.phase='show';gref().update({phase:'show',level:L,prog:0,rid:Date.now()});
  setTimeout(()=>{if(HS.phase==='show'){HS.phase='play';gref().update({phase:'play'})}},800+offs(mel(),MELS[G.mel||0].u,L)+250)}
 function startGame(){HS={score:0,phase:'show'};startRound(1)}
-function finish(win){HS.phase='over';gref().update({phase:'over',score:HS.score||0,win});db.collection('scores').add({team:G.team,score:HS.score||0,mel:G.mel||0,t:Date.now()}).catch(()=>{})}
+function finish(win){HS.phase='over';gref().update({phase:'over',score:HS.score||0,win,snow:Date.now()});db.collection('scores').add({team:G.team,score:HS.score||0,mel:G.mel||0,t:Date.now()}).catch(()=>{})}
 
-function onGame(){const ph=G.phase,changed=ph!==lastPhase;lastPhase=ph;slot=G.slots&&G.slots[ME]!==undefined?G.slots[ME]:-1;
+function onGame(){const ph=G.phase,changed=ph!==lastPhase;lastPhase=ph;slot=G.slots&&G.slots[ME]!==undefined?G.slots[ME]:-1;if((G.snow||0)!==lastSnow){lastSnow=G.snow||0;lastSnow?snowStart():snowStop()}
  if(ph==='lobby')return lobby();
  if(ph==='layout'&&changed){setBg(slot+3);pill();const rows=LAY[G.n];let k=0;
-  show(`<div class="card"><h2>Pose ton téléphone ici</h2><div class="small">Tu es le n°${slot+1}</div><div class="tree">${rows.map((c,ri)=>`<div class="row">${Array.from({length:c},()=>{const i=k++;return`<div class="cell ${WIDE(G.n,ri)?'wide ':''}${i===slot?'me':''}">${i+1}</div>`}).join('')}</div>`).join('')}</div><div class="small">Sapin vu d’en haut, pointe vers le haut</div></div>${isHost?'<button class="btn" onclick="startGame()">Démarrer</button>':'<div class="small">Le chef d’orchestre va démarrer…</div>'}`)}
+  show(`<div class="card"><h2>Pose ton téléphone ici</h2><div class="small">Tu es le n°${slot+1}</div><div class="tree">${rows.map((c,ri)=>`<div class="row">${Array.from({length:c},()=>{const i=k++;return`<div class="cell ${WIDE(G.n,ri)?'wide ':''}${i===slot?'me':''}">${i+1}</div>`}).join('')}</div>`).join('')}</div></div>${isHost?'<button class="btn" onclick="startGame()">Démarrer</button>':'<div class="small">Le chef d’orchestre va démarrer…</div>'}`)}
  if(ph==='show'||ph==='play'){if(changed){setBg(slot+3);show('')}
   if(ph==='show'&&G.rid!==lastRid){lastRid=G.rid;lp=0;const seq=G.seq,tk=mel(),u=MELS[G.mel||0].u;for(let i=0;i<G.level;i++)setTimeout(()=>blink(seq[i],i),800+offs(tk,u,i))}
   if(G.prog>lp)lp=G.prog;
@@ -132,12 +136,12 @@ function buzz(){try{if(navigator.vibrate){navigator.vibrate(1000);return}}catch(
  let n=0;const t=setInterval(()=>{l.click();if(++n>=14)clearInterval(t)},70)}catch(e){}}
 async function over(){pill();setBg(slot+3);if(G.win){const tk=mel(),u=MELS[G.mel||0].u;G.seq.forEach((s,i)=>setTimeout(()=>blink(s,i),400+offs(tk,u,i)))}else{tone(110,true);buzz()}
  show(`<div class="card"><h2>${G.win?'🎉 Mélodie complète !':'Oups, fausse note !'}</h2><div class="small">${esc(G.team)} · ${esc(MELS[G.mel||0].n)}</div><div class="score">${G.score}</div><div id="sl" class="small">Chargement des scores…</div><button class="btn" onclick="home()">Accueil</button></div>`);
- await new Promise(r=>setTimeout(r,900));const m=G.mel||0;const el=$('#sl');if(el){el.innerHTML='<b>🏆 Meilleurs scores</b><div id="sl2"></div>';loadScores(m)}}
+ await new Promise(r=>setTimeout(r,900));const m=G.mel||0;const el=$('#sl');if(el){el.innerHTML='<b style="display:block;margin-bottom:14px">Meilleurs scores</b><div id="sl2"></div>';loadScores(m)}}
 
 addEventListener('pointerdown',e=>{unlock();if(G.phase==='play'&&slot>=0&&HS.phase!=='over'&&!e.target.closest('button')){blink(slot,Math.min(lp,mel().length-1));lp++;cnt++;pref(ME).update({tap:{c:cnt,t:Date.now()}}).catch(()=>{})}});
 
 /* ---------- noms aléatoires + mode test (1 seul écran, sans réseau) ---------- */
-function dice(){const i=$('#tn');let n;do{n=NAMES[(Math.random()*NAMES.length)|0]}while(n===i.value&&NAMES.length>1);i.value=n}
+function dice(b){if(b){b.classList.remove('roll');void b.offsetWidth;b.classList.add('roll')}const i=$('#tn');let n;do{n=NAMES[(Math.random()*NAMES.length)|0]}while(n===i.value&&NAMES.length>1);i.value=n}
 let T=null;
 function testMenu(){unlock();show(`<div class="card"><h2>Mode test</h2><div class="small">Un seul écran simule tous les téléphones : touche les carrés du sapin.</div><select id="tsn">${[2,3,4,5,6].map(n=>`<option value="${n}">${n} joueurs</option>`).join('')}</select><select id="tsm">${MELS.map((m,i)=>`<option value="${i}">${m.n}</option>`).join('')}</select><button class="btn" onclick="testStart()">Lancer</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
 function testStart(again){unlock();const n=again?T.n:+$('#tsn').value,mi=again?T.mi:+$('#tsm').value,m=MELS[mi].s.split(' ');if(T)T.tm.forEach(clearTimeout);T={n,mi,mel:m,u:MELS[mi].u,seq:m.map(()=>(Math.random()*n)|0),tm:[],ph:'',prog:0,level:0,score:0};setBg(1);testRound(1)}
@@ -154,6 +158,23 @@ function testEnd(win){T.ph='over';pill();if(win){testDraw();pill('Victoire !');T
 function testWin(){T.tm.forEach(clearTimeout);T.score=T.seq.length;testEnd(true)}
 function testResult(){const win=T.score>=T.seq.length;pill();show(`<div class="card"><h2>${win?'Mélodie complète !':'Oups, fausse note !'}</h2><div class="score">${T.score}</div><button class="btn" onclick="testStart(1)">Rejouer</button><button class="btn alt" onclick="testQuit()">Quitter</button></div>`)}
 function testQuit(){if(T)T.tm.forEach(clearTimeout);T=null;home()}
+
+/* ---------- neige qui passe d'un écran à l'autre à la fin de la partie ---------- */
+let lastSnow=0,sn=null;
+const rowOf=(n,s)=>{let k=0;for(let r=0;r<LAY[n].length;r++){k+=LAY[n][r];if(s<k)return r}return 0};
+function snowStart(){if(slot<0||!G.n)return;if(sn){sn.on=true;sn.t0=performance.now();return}
+ const fall=4.5,delay=rowOf(G.n,slot)*fall*1000;
+ const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';document.body.appendChild(c);
+ const W=c.width=innerWidth,H=c.height=innerHeight,x=c.getContext('2d');
+ sn={on:true,t0:performance.now(),last:performance.now(),fl:[],acc:0};
+ const loop=now=>{if(!sn)return;const dt=Math.min(.05,(now-sn.last)/1000);sn.last=now;
+  if(sn.on&&now-sn.t0>delay){sn.acc+=dt*28;while(sn.acc>=1){sn.acc--;sn.fl.push({x:Math.random()*W,y:-8,r:1.5+Math.random()*3.5,v:H/(fall+Math.random()*2.5),a:.55+Math.random()*.45,sw:8+Math.random()*18,p:Math.random()*6.28,f:.5+Math.random()})}}
+  x.clearRect(0,0,W,H);sn.fl=sn.fl.filter(f=>{f.y+=f.v*dt;return f.y<H+12});x.fillStyle='#fff';
+  sn.fl.forEach(f=>{const px=f.x+Math.sin(f.p+now/1000*f.f)*f.sw;x.globalAlpha=f.a*.25;x.beginPath();x.arc(px,f.y,f.r*2.4,0,6.28);x.fill();x.globalAlpha=f.a;x.beginPath();x.arc(px,f.y,f.r,0,6.28);x.fill()});
+  if(!sn.on&&!sn.fl.length){c.remove();sn=null;return}
+  requestAnimationFrame(loop)};
+ requestAnimationFrame(loop)}
+function snowStop(){if(sn)sn.on=false}
 
 /* ---------- code secret (mode test) : haut, haut, bas, bas, gauche, droite, gauche, droite ---------- */
 let sw0=null,sq=[],lastSw=0;
