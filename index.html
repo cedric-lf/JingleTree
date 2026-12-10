@@ -165,7 +165,6 @@ function testQuit(){if(T)T.tm.forEach(clearTimeout);T=null;home()}
 /* ---------- neige qui passe d'un écran à l'autre à la fin de la partie ---------- */
 let lastSnow=0,sn=null;
 const rowOf=(n,s)=>{let k=0;for(let r=0;r<LAY[n].length;r++){k+=LAY[n][r];if(s<k)return r}return 0};
-function snowDir(){let a=0;try{if(screen.orientation&&typeof screen.orientation.angle==='number')a=screen.orientation.angle;else if(typeof window.orientation==='number')a=window.orientation}catch(e){}return((Math.round(a/90)*90)%360+360)%360}
 function snowStart(){if(slot<0||!G.n)return;if(sn){sn.on=true;sn.t0=performance.now();return}
  const fall=4.5,delay=rowOf(G.n,slot)*fall*1000;
  const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';document.body.appendChild(c);
@@ -173,12 +172,9 @@ function snowStart(){if(slot<0||!G.n)return;if(sn){sn.on=true;sn.t0=performance.
  sn={on:true,t0:performance.now(),last:performance.now(),fl:[],acc:0};
  const loop=now=>{if(!sn)return;const dt=Math.min(.05,(now-sn.last)/1000);sn.last=now;
   const W=innerWidth,H=innerHeight;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
-  const ang=snowDir(),vert=ang===0||ang===180,L=vert?H:W,Cx=vert?W:H;
-  if(sn.on&&now-sn.t0>delay){sn.acc+=dt*28*Cx/390;while(sn.acc>=1){sn.acc--;sn.fl.push({a:-8,c:Math.random(),r:1.5+Math.random()*3.5,v:L/(fall+Math.random()*2.5),al:.55+Math.random()*.45,sw:8+Math.random()*18,p:Math.random()*6.28,f:.5+Math.random()})}}
-  x.clearRect(0,0,W,H);sn.fl=sn.fl.filter(f=>{f.a+=f.v*dt;return f.a<L+12});x.fillStyle='#fff';
-  sn.fl.forEach(f=>{const cc=f.c*Cx+Math.sin(f.p+now/1000*f.f)*f.sw;let px,py;
-   if(ang===0){px=cc;py=f.a}else if(ang===180){px=cc;py=H-f.a}else if(ang===90){px=f.a;py=cc}else{px=W-f.a;py=cc}
-   x.globalAlpha=f.al*.25;x.beginPath();x.arc(px,py,f.r*2.4,0,6.28);x.fill();x.globalAlpha=f.al;x.beginPath();x.arc(px,py,f.r,0,6.28);x.fill()});
+  if(sn.on&&now-sn.t0>delay){sn.acc+=dt*28*W/390;while(sn.acc>=1){sn.acc--;sn.fl.push({x:Math.random(),y:-8,r:1.5+Math.random()*3.5,v:1/(fall+Math.random()*2.5),a:.55+Math.random()*.45,sw:8+Math.random()*18,p:Math.random()*6.28,f:.5+Math.random()})}}
+  x.clearRect(0,0,W,H);sn.fl=sn.fl.filter(f=>{f.y+=f.v*H*dt;return f.y<H+12});x.fillStyle='#fff';
+  sn.fl.forEach(f=>{const px=f.x*W+Math.sin(f.p+now/1000*f.f)*f.sw;x.globalAlpha=f.a*.25;x.beginPath();x.arc(px,f.y,f.r*2.4,0,6.28);x.fill();x.globalAlpha=f.a;x.beginPath();x.arc(px,f.y,f.r,0,6.28);x.fill()});
   if(!sn.on&&!sn.fl.length){c.remove();sn=null;return}
   requestAnimationFrame(loop)};
  requestAnimationFrame(loop)}
