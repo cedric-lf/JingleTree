@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Jingle Tree – PLE Edition</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--ink:#f4ffe9;--card:rgba(6,28,18,.82);--red:#d62839;--gold:#f2c14e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#06241a;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#bg{position:fixed;left:0;top:0}
+#bg polygon{animation:tw 12s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.3}to{opacity:1}}
+#fl{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}
+#ui{position:relative;z-index:2;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;text-align:center}
+h1{font-family:Georgia,serif;font-size:40px;margin:0;line-height:1;text-shadow:0 2px 0 #0008}
+.ttl{position:relative;display:inline-block}
+.ple{position:absolute;right:-34px;bottom:-12px;transform:rotate(-9deg);background:var(--red);color:#fff;border:2px solid var(--gold);border-radius:6px;padding:5px 9px;font:700 12px/1 system-ui,sans-serif;letter-spacing:1.5px;white-space:nowrap;box-shadow:0 2px 6px #0008}
+h2{margin:0 0 6px;font-family:Georgia,serif}
+.card{background:var(--card);border-radius:20px;padding:20px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px;backdrop-filter:blur(3px)}
+.btn{background:var(--red);color:#fff;border:0;border-radius:14px;padding:14px 20px;font-size:18px;font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;border:2px solid var(--gold);color:var(--gold)}
+.btn[disabled]{opacity:.4}
+input{font-size:22px;padding:12px;border-radius:12px;border:2px solid var(--gold);background:#0a3a28;color:var(--ink);text-align:center;width:100%}
+input::placeholder{color:var(--ink);opacity:.45}
+.code{font-size:56px;letter-spacing:10px;font-weight:700;color:var(--gold);font-family:Georgia,serif}
+.small{opacity:.8;font-size:14px}
+.row{display:flex;gap:10px;justify-content:center}
+.field{position:relative;width:100%}
+.field input{text-align:left;padding-right:56px}
+.dice{position:absolute;top:0;bottom:0;right:8px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0 4px;font-size:40px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dice.roll{animation:diceRoll .5s ease-out}
+@keyframes diceRoll{0%{transform:rotate(0) scale(1)}40%{transform:rotate(200deg) scale(1.25)}100%{transform:rotate(360deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.dice.roll{animation:none}}
+.cell{flex:0 0 64px;height:96px;border-radius:12px;background:#0d4a30;border:2px solid #2a9158;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
+.cell.wide{flex-basis:138px;height:64px}
+.cell.me{background:var(--red);border-color:var(--gold);color:#fff;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.1)}}
+.tree{display:flex;flex-direction:column;gap:10px;align-items:center}
+.pill{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);background:var(--card);padding:6px 16px;border-radius:99px;font-size:15px;z-index:5}
+select{font-size:18px;padding:10px;border-radius:12px;border:2px solid var(--gold);background:#0a3a28;color:var(--ink);width:100%}.cell.big{flex-basis:84px;height:120px}.cell.big.wide{flex-basis:150px;height:84px}.snap{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;width:100%;scrollbar-width:none}.snap::-webkit-scrollbar{display:none}.sc{flex:0 0 100%;scroll-snap-align:center;background:rgba(255,255,255,.07);border-radius:14px;padding:12px;min-height:220px;display:flex;flex-direction:column;gap:8px;text-align:left}.score{font-size:64px;font-weight:700;color:var(--gold);font-family:Georgia,serif}
+ol{margin:0;padding:0;list-style:none;text-align:left}
+li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #fff3}
+</style></head><body>
+<svg id="bg" viewBox="0 0 100 160" preserveAspectRatio="xMidYMid slice"></svg>
+<div id="fl"></div><div class="pill" id="pill" hidden></div>
+<main id="ui">Connexion…</main>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
+<script>
+const $=s=>document.querySelector(s), ui=$('#ui');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ME=(()=>{try{let v=sessionStorage.getItem('sid');if(!v){v=Math.random().toString(36).slice(2,9);sessionStorage.setItem('sid',v)}return v}catch(e){return Math.random().toString(36).slice(2,9)}})();
+const F={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99};
+const MELS=[{n:'Jingle Bells',u:240,s:'E5:2 E5:2 E5:4 E5:2 E5:2 E5:4 E5:2 G5:2 C5:3 D5:1 E5:8 F5:2 F5:2 F5:3 F5:1 F5:2 E5:2 E5:2 E5:1 E5:1 D5:2 D5:2 E5:2 D5:4 G5:6'},{n:'Douce nuit',u:300,s:'G4:3 A4:1 G4:2 E4:6 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 B4:6 C5:4 C5:2 G4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 F5:3 D5:1 B4:2 C5:6 E5:2 C5:2 G4:2 E4:2 G4:3 F4:1 D4:2 C4:8'},{n:'WWYAMC',u:200,s:'G4:2 C5:2 C5:1 D5:1 C5:1 B4:1 A4:2 A4:2 A4:2 D5:2 D5:1 E5:1 D5:1 C5:1 B4:2 G4:2 G4:2 E5:2 E5:1 F5:1 E5:1 D5:1 C5:2 A4:2 G4:1 G4:1 A4:2 D5:2 B4:2 C5:6'}];
+const mel=()=>MELS[G.mel||0].s.split(' ');
+const nt=t=>{const p=t.split(':');return{f:F[p[0]],d:+p[1]||2}};
+const offs=(tk,u,L)=>tk.slice(0,L).reduce((a,t)=>a+nt(t).d*u,0);
+const NAMES=['Gremlins','Grinch','Mogwaïs','Goonies','McCallisters','Ewoks','Minions','McClanes','Yippee-Ki-Yay','Scrooge','Casse-Noisettes','Rudolph','Yétis'];
+const LAY={2:[1,1],3:[1,2],4:[1,2,1],5:[1,2,2],6:[1,2,3]};
+const WIDE=(n,ri)=>ri===LAY[n].length-1&&(n===2||n===4||n===5);
+let db,code,isHost=false,G={},P={},slot=-1,lp=0,cnt=0,lastRid=0,lastPhase='',seen={},HS={},unsubs=[],bgSeed=-1,bgOri='',bgW=0,bgH=0,ac;
+
+/* ---------- décor : triangles verts, boules rouges, textures ---------- */
+function rng(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
+function setBg(seed){const W=innerWidth,H=innerHeight,ori=W>H?'L':'P';if(seed===bgSeed&&ori===bgOri&&W<=bgW&&H<=bgH)return;bgSeed=seed;bgOri=ori;
+const K=5.3,w=100/6*K,h=160/11*K,C=Math.ceil((W+40)/w),R=Math.ceil((H+120)/h);bgW=C*w;bgH=R*h;
+const r=rng(seed*7919+13),gs=['#0f5132','#146c43','#1a7f4b','#0b3d2a','#2a9158','#0d4a30'];let o='';
+for(let y=0;y<R;y++)for(let x=0;x<C;x++){const a=x*w,b=y*h,flip=(x+y)%2;
+ const t=flip?[[a,b],[a+w,b],[a+w,b+h],[a,b],[a+w,b+h],[a,b+h]]:[[a,b],[a+w,b],[a,b+h],[a+w,b],[a+w,b+h],[a,b+h]];
+ for(let k=0;k<2;k++)o+=`<polygon points="${t.slice(k*3,k*3+3).map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="${gs[(r()*6)|0]}" style="animation-duration:${(4+r()*7).toFixed(1)}s;animation-delay:-${(r()*14).toFixed(1)}s"/>`}
+o+='<g stroke="#9be7b0" stroke-opacity=".25" stroke-width="2.1">';
+const nl=Math.max(8,Math.round(14*bgW*bgH/329160));
+for(let i=0;i<nl;i++){const x=r()*bgW*.9,y=r()*bgH*.94;for(let k=0;k<5;k++)o+=`<line x1="${(x+k*8.5).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x+k*8.5-21).toFixed(1)}" y2="${(y+42).toFixed(1)}"/>`}
+o+='</g>';
+const nb=Math.max(3,Math.round((3+((r()*3)|0))*W*H/329160)),B=[];
+for(let i=0;i<nb;i++){let x,y,s,tr=0;do{x=W*.12+r()*W*.76;y=H*.09+r()*H*.83;s=21+r()*21;tr++}while(tr<80&&B.some(b=>Math.hypot(b[0]-x,b[1]-y)<b[2]+s+16));B.push([x,y,s]);
+ o+=`<g><polygon points="${x-8},${y-s} ${x+8},${y-s} ${x},${y-s-13}" fill="#f2c14e"/><circle cx="${x}" cy="${y}" r="${s}" style="fill:var(--bb,#d62839)"/><polygon points="${x-s*.7},${y+s*.1} ${x+s*.7},${y+s*.1} ${x},${y+s*.95}" style="fill:var(--bbd,#9d1b2a)" opacity=".6"/><circle cx="${x-s*.35}" cy="${y-s*.35}" r="${s*.2}" fill="#fff" opacity=".7"/></g>`}
+const bg=$('#bg');bg.setAttribute('viewBox',`0 0 ${bgW} ${bgH}`);bg.setAttribute('width',bgW);bg.setAttribute('height',bgH);bg.setAttribute('preserveAspectRatio','xMinYMin meet');bg.innerHTML=o}
+
+/* ---------- son (Web Audio, aucun fichier) ---------- */
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(f,saw,d){d=Math.min(1.3,Math.max(.35,(d||.55)*1.1));if(!ac)return;const t=ac.currentTime;[[1,.35],[2,.1]].forEach(([m,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=saw?'sawtooth':'triangle';o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+(saw?.7:d));o.connect(g).connect(ac.destination);o.start(t);o.stop(t+Math.max(.75,d+.1))})}
+const PAL=['#ff4d5e','#ffd23f','#3a86ff','#c77dff','#ff8c42','#2ee6c5'];
+const palOf=n=>PAL[((n%PAL.length)+PAL.length)%PAL.length];
+function shade(h,k){const n=parseInt(h.slice(1),16);return'#'+[16,8,0].map(b=>Math.round(((n>>b)&255)*k).toString(16).padStart(2,'0')).join('')}
+function paintBauble(n){const c=n>=0?palOf(n):'#d62839',d=n>=0?shade(c,.62):'#9d1b2a',r=document.documentElement.style;r.setProperty('--bb',c);r.setProperty('--bbd',d)}
+function flash(n,hold){const f=$('#fl');f.style.background=n>=0?palOf(n):'#fff';f.style.transition='none';f.style.opacity='.95';f.offsetHeight;if(!hold){f.style.transition='opacity .55s ease-out';f.style.opacity='0'}}
+function unflash(){const f=$('#fl');f.style.transition='opacity .3s ease-out';f.style.opacity='0'}
+function blink(s,i,hold){if(s===slot){const k=nt(mel()[i]);tone(k.f,0,k.d*MELS[G.mel||0].u/1000);flash(s,hold)}}
+
+/* ---------- écrans ---------- */
+let lobbyHtml='';
+const showLobby=h=>{if(h===lobbyHtml&&ui.dataset.l==='1')return;show(h);lobbyHtml=h;ui.dataset.l='1'};
+const show=h=>{ui.dataset.l='';ui.innerHTML=h;document.body.style.touchAction=h.includes('<h1>')?'none':'manipulation'};
+const pill=t=>{const p=$('#pill');p.hidden=!t;p.textContent=t||''};
+function home(){leave();setBg(1);pill();show(`<div class="ttl"><h1>Jingle<br>Tree</h1><span class="ple">PLE EDITION</span></div><p class="small">Pose ton téléphone à plat pour former un sapin de Noël et suis les instructions.</p><div class="card"><button class="btn" onclick="hostForm()">Lancer une partie</button><button class="btn" onclick="joinForm()">Rejoindre une partie</button><button class="btn alt" onclick="scoresScreen()">Meilleurs scores</button></div>`)}
+function hostForm(){show(`<div class="card"><h2>Ton équipe</h2><div class="field"><input id="tn" maxlength="20" placeholder="Nom de ton équipe"><button class="dice" type="button" aria-label="Tirer un nom au hasard" onclick="dice(this)">🎲</button></div><div id="hm" class="small" style="color:var(--gold)"></div><button class="btn" onclick="createGame()">Créer la partie</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
+function joinForm(msg){show(`<div class="card"><h2>Rejoindre</h2><input id="cd" maxlength="4" placeholder="CODE" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:8px"><div class="small" style="color:var(--gold)">${msg||'Saisis le code affiché sur l’écran du chef d’orchestre.'}</div><button class="btn" onclick="joinGame()">Rejoindre</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
+async function scoreCards(){let r;try{const q=await db.collection('scores').orderBy('score','desc').limit(200).get();r=q.docs.map(d=>d.data())}catch(e){return'<div class="small">Scores indisponibles.</div>'}
+ const card=(t,m)=>{const l=(m<0?r:r.filter(v=>(v.mel||0)===m)).slice(0,10);return`<section class="sc"><b>${t}</b>${l.length?'<ol>'+l.map((v,i)=>`<li><span>${i+1}. ${esc(v.team)}${m<0?` <span class="small">· ${esc(MELS[v.mel||0].n)}</span>`:''}</span><b>${esc(v.score)}</b></li>`).join('')+'</ol>':'<div class="small">Aucun score pour l’instant.</div>'}</section>`};
+ const cs=[card('Tous les scores',-1),...MELS.map((x,i)=>card(x.n,i))];
+ return`<div class="snap">${cs.join('')}</div><div class="row" style="gap:6px;margin-top:8px">${cs.map((_,i)=>`<span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--gold);opacity:${i?.3:1}"></span>`).join('')}</div><div class="small">Fais défiler pour changer de chanson</div>`}
+async function loadScores(m){const el=$('#sl2');if(!el)return;el.innerHTML='Chargement…';const h=await scoreCards();const e=$('#sl2');if(!e)return;e.innerHTML=h;const sn=e.querySelector('.snap');if(!sn)return;sn.scrollLeft=(m+1)*sn.clientWidth;
+ sn.onscroll=()=>{const i=Math.round(sn.scrollLeft/sn.clientWidth);e.querySelectorAll('.dot').forEach((d,k)=>d.style.opacity=k===i?1:.3)}}
+async function scoresScreen(){show(`<div class="card"><h2>Meilleurs scores</h2><div id="sl2" class="small">Chargement…</div><button class="btn alt" onclick="home()">Retour</button></div>`);loadScores(-1)}
+
+/* ---------- parties ---------- */
+const gref=()=>db.doc('games/'+code), pref=id=>db.doc(`games/${code}/players/${id}`);
+/* ---------- horloge commune (heure du serveur Firestore) ---------- */
+let clk=0,clkOk=false,clkBusy=false;
+const serverNow=()=>Date.now()+clk;
+async function syncClock(){if(clkOk||clkBusy||!code)return;clkBusy=true;const c=code;let best=null;
+ try{for(let i=0;i<5&&code===c;i++){const r=db.doc(`games/${c}/players/${ME}`),t0=Date.now();
+   await r.set({ping:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});const t1=Date.now();
+   const sn=await r.get({source:'server'}),p=sn.exists&&sn.data().ping;if(!p||!p.toMillis)continue;
+   const rtt=t1-t0,off=p.toMillis()-(t0+t1)/2;if(!best||rtt<best.rtt)best={rtt,off}}
+  if(best&&best.rtt<3000){clk=best.off;clkOk=true}}catch(e){}
+ clkBusy=false}
+function leave(){metroStop();paintBauble(-1);unflash();snowStop();lastSnow=0;unsubs.forEach(u=>u());unsubs=[];code=null;isHost=false;G={};P={};slot=-1;lastRid=0;lastPhase='';seen={};HS={};cnt=0}
+async function nameTaken(t){const k=t.toLowerCase();try{const[a,b]=await Promise.all([db.collection('scores').limit(500).get(),db.collection('games').limit(200).get()]);
+ return a.docs.some(d=>String(d.data().team).toLowerCase()===k)||b.docs.some(d=>{const v=d.data();return v.phase!=='over'&&Date.now()-(v.ts||0)<10800000&&String(v.team).toLowerCase()===k})}catch(e){return false}}
+async function cancelGame(){const c=code,ids=Object.keys(P);leave();home();try{await Promise.all(ids.map(id=>db.doc(`games/${c}/players/${id}`).delete()));await db.doc('games/'+c).delete()}catch(e){}}
+async function leaveGame(){const c=code;leave();home();try{await db.doc(`games/${c}/players/${ME}`).delete()}catch(e){}}
+async function createGame(){unlock();const team=$('#tn').value.trim();if(!team){$('#hm').textContent='Donne un nom à ton équipe, ou tire le dé.';return}if(await nameTaken(team)){$('#hm').textContent='Ce nom d’équipe existe déjà, choisis-en un autre.';return}leave();const A='ABCDEFGHJKLMNPQRSTUVWXYZ';code=Array.from({length:4},()=>A[(Math.random()*A.length)|0]).join('');isHost=true;
+ await gref().set({host:ME,team,phase:'lobby',mel:0,ts:Date.now()});await pref(ME).set({joined:Date.now(),name:team});watch();syncClock()}
+async function joinGame(){unlock();const c=$('#cd').value.trim().toUpperCase();if(c.length!==4)return joinForm('Le code a 4 lettres.');
+ try{const g=await db.doc('games/'+c).get();if(!g.exists)return joinForm('Partie introuvable.');if(g.data().phase!=='lobby')return joinForm('Cette partie a déjà commencé.');
+ const ps=await db.collection(`games/${c}/players`).get();if(ps.size>=6)return joinForm('Partie complète (6 max).');
+ leave();code=c;await pref(ME).set({joined:Date.now()});watch();syncClock()}catch(e){joinForm('Connexion impossible.')}}
+function watch(){unsubs.push(gref().onSnapshot(s=>{if(s.exists){G=s.data();onGame()}else if(!isHost){leave();joinForm('La partie a été annulée.')}}),db.collection(`games/${code}/players`).onSnapshot(s=>{P={};s.docs.forEach(d=>P[d.id]=d.data());onPlayers()}))}
+
+function onPlayers(){if(G.phase==='lobby')lobby();if(!isHost||HS.phase==='over')return;
+ const taps=[];Object.entries(P).forEach(([id,p])=>{if(p.tap&&p.tap.c>(seen[id]||0)){seen[id]=p.tap.c;taps.push([id,p.tap.t])}});
+ if(HS.phase!=='play')return;taps.sort((a,b)=>a[1]-b[1]);
+ for(const[id]of taps){if(G.slots[id]===G.seq[HS.prog]){HS.prog++;
+   if(HS.prog>=HS.level){HS.score=HS.level;if(HS.level>=G.seq.length)return finish(true);HS.phase='wait';gref().update({prog:HS.prog,score:HS.score});setTimeout(()=>startRound(HS.level+1),1000);return}
+   gref().update({prog:HS.prog})}else return finish(false)}}
+function lobby(){const n=Object.keys(P).length;if(slot===-2)return;pill();
+ showLobby(`<div class="card"><h2>${esc(G.team||'')}</h2><div class="small">Code de la partie</div><div class="code">${code}</div><div>${n} joueur${n>1?'s':''} connecté${n>1?'s':''} (2 à 6)</div>${isHost?`<select onchange="gref().update({mel:+this.value})">${MELS.map((m,i)=>`<option value="${i}" ${i===(G.mel||0)?'selected':''}>${m.n}</option>`).join('')}</select>`:`<div class="small">${MELS[G.mel||0].n}</div>`}${isHost?`<button class="btn" ${n<2?'disabled':''} onclick="toLayout()">Placer les téléphones</button><button class="btn alt" onclick="cancelGame()">Annuler la partie</button>`:'<div class="small">En attente du chef d’orchestre…</div><button class="btn alt" onclick="leaveGame()">Quitter</button>'}</div>`)}
+function toLayout(){const ids=Object.keys(P).sort((a,b)=>P[a].joined-P[b].joined),n=ids.length;if(n<2||n>6)return;
+ const perm=ids.map((_,i)=>i).sort(()=>Math.random()-.5);
+ const seq=mel().map(()=>(Math.random()*n)|0),slots={};ids.forEach((id,i)=>slots[id]=perm[i]);
+ gref().update({phase:'layout',n,slots,seq})}
+let metro=null;
+function metroStop(){if(metro){clearInterval(metro.id);metro=null}}
+function metroStart(){metroStop();if(!ac)return;const i=G.mel||0,beat=2*MELS[i].u/1000,bar=[4,3,4][i]||4,M={beat,bar,t0:ac.currentTime+.15,k:0};metro=M;
+ const click=(t,acc)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=acc?1500:1000;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(acc?.09:.05,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)};
+ M.id=setInterval(()=>{try{while(M.t0+M.k*beat<ac.currentTime+.12){click(M.t0+M.k*beat,M.k%bar===0);M.k++}}catch(e){}},25)}
+function barDelay(lead){if(!metro||!ac)return lead;const bs=metro.beat*metro.bar,now=ac.currentTime,n=Math.ceil((now+lead/1000-metro.t0)/bs-1e-6);return Math.max(lead,Math.round((metro.t0+n*bs-now)*1000))}
+function startRound(L){HS.level=L;HS.prog=0;HS.phase='show';const lead=clkOk?barDelay(1200):800;gref().update({phase:'show',level:L,prog:0,rid:Date.now(),at:clkOk?serverNow()+lead:0});
+ setTimeout(()=>{if(HS.phase==='show'){HS.phase='play';gref().update({phase:'play'})}},lead+offs(mel(),MELS[G.mel||0].u,L)+250)}
+function startGame(){HS={score:0,phase:'show'};metroStart();startRound(1)}
+function finish(win){HS.phase='over';metroStop();gref().update({phase:'over',score:HS.score||0,win,snow:Date.now(),fa:clkOk?serverNow()+1200:0});db.collection('scores').add({team:G.team,score:HS.score||0,mel:G.mel||0,t:Date.now()}).catch(()=>{})}
+
+function onGame(){const ph=G.phase,changed=ph!==lastPhase;lastPhase=ph;slot=G.slots&&G.slots[ME]!==undefined?G.slots[ME]:-1;paintBauble(slot);if((G.snow||0)!==lastSnow){lastSnow=G.snow||0;lastSnow?snowStart():snowStop()}
+ if(ph==='lobby')return lobby();
+ if(ph==='layout'&&changed){setBg(slot+3);pill();const rows=LAY[G.n];let k=0;
+  show(`<div class="card"><h2>Pose ton téléphone ici</h2><div class="small">Tu es le n°${slot+1}</div><div class="tree">${rows.map((c,ri)=>`<div class="row">${Array.from({length:c},()=>{const i=k++;return`<div class="cell ${WIDE(G.n,ri)?'wide ':''}${i===slot?'me':''}">${i+1}</div>`}).join('')}</div>`).join('')}</div></div>${isHost?'<button class="btn" onclick="startGame()">Démarrer</button>':'<div class="small">Le chef d’orchestre va démarrer…</div>'}`)}
+ if(ph==='show'||ph==='play'){if(changed){setBg(slot+3);show('')}
+  if(ph==='show'&&G.rid!==lastRid){lastRid=G.rid;lp=0;const seq=G.seq,tk=mel(),u=MELS[G.mel||0].u;let base=800;if(G.at&&clkOk){const b=G.at-serverNow();if(b>-3000&&b<4000)base=b}
+   for(let i=0;i<G.level;i++){const d=base+offs(tk,u,i);if(d<-150)continue;setTimeout(()=>blink(seq[i],i),Math.max(0,d))}}
+  if(G.prog>lp)lp=G.prog;
+  pill(ph==='show'?`Écoute… ${G.level}`:`À toi ! ${G.prog||0}/${G.level}`)}
+ if(ph==='over'&&changed)over()}
+function buzz(){try{if(navigator.vibrate){navigator.vibrate(1000);return}}catch(e){}
+ try{let l=$('#hp');if(!l){l=document.createElement('label');l.id='hp';l.style.cssText='position:fixed;left:-99px;top:0;opacity:0';l.innerHTML='<input type="checkbox" switch>';document.body.appendChild(l)}
+ let n=0;const t=setInterval(()=>{l.click();if(++n>=14)clearInterval(t)},70)}catch(e){}}
+async function over(){pill();setBg(slot+3);if(G.win){const tk=mel(),u=MELS[G.mel||0].u;let base=400;if(G.fa&&clkOk){const b=G.fa-serverNow();if(b>-3000&&b<4000)base=b}
+  G.seq.forEach((s,i)=>{const d=base+offs(tk,u,i);if(d<-150)return;setTimeout(()=>blink(s,i),Math.max(0,d))})}else{tone(110,true);buzz()}
+ show(`<div class="card"><h2>${G.win?'🎉 Mélodie complète !':'Oups, fausse note !'}</h2><div class="small">${esc(G.team)} · ${esc(MELS[G.mel||0].n)}</div><div class="score">${G.score}</div><div id="sl" class="small">Chargement des scores…</div><button class="btn" onclick="home()">Accueil</button></div>`);
+ await new Promise(r=>setTimeout(r,900));const m=G.mel||0;const el=$('#sl');if(el){el.innerHTML='<b style="display:block;margin-bottom:14px">Meilleurs scores</b><div id="sl2"></div>';loadScores(m)}}
+
+const downs=new Set(),lift=e=>{if(downs.delete(e.pointerId)&&!downs.size)unflash()};
+addEventListener('pointerup',lift);addEventListener('pointercancel',lift);addEventListener('blur',()=>{downs.clear();unflash()});
+addEventListener('pointerdown',e=>{unlock();if(G.phase==='play'&&slot>=0&&HS.phase!=='over'&&!e.target.closest('button')){downs.add(e.pointerId);blink(slot,Math.min(lp,mel().length-1),true);lp++;cnt++;pref(ME).update({tap:{c:cnt,t:serverNow()}}).catch(()=>{})}});
+
+/* ---------- noms aléatoires + mode test (1 seul écran, sans réseau) ---------- */
+function dice(b){if(b){b.classList.remove('roll');void b.offsetWidth;b.classList.add('roll')}const i=$('#tn');let n;do{n=NAMES[(Math.random()*NAMES.length)|0]}while(n===i.value&&NAMES.length>1);i.value=n}
+let T=null;
+function testMenu(){unlock();show(`<div class="card"><h2>Mode test</h2><div class="small">Un seul écran simule tous les téléphones : touche les carrés du sapin.</div><select id="tsn">${[2,3,4,5,6].map(n=>`<option value="${n}">${n} joueurs</option>`).join('')}</select><select id="tsm">${MELS.map((m,i)=>`<option value="${i}">${m.n}</option>`).join('')}</select><button class="btn" onclick="testStart()">Lancer</button><button class="btn alt" onclick="home()">Retour</button></div>`)}
+function testStart(again){unlock();const n=again?T.n:+$('#tsn').value,mi=again?T.mi:+$('#tsm').value,m=MELS[mi].s.split(' ');if(T)T.tm.forEach(clearTimeout);T={n,mi,mel:m,u:MELS[mi].u,seq:m.map(()=>(Math.random()*n)|0),tm:[],ph:'',prog:0,level:0,score:0};setBg(1);testRound(1)}
+function testDraw(){let k=0;show(`<div class="tree">${LAY[T.n].map((c,ri)=>`<div class="row">${Array.from({length:c},()=>{const i=k++;return`<div class="cell big ${WIDE(T.n,ri)?'wide':''}" id="tc${i}" onclick="testTap(${i})">${i+1}</div>`}).join('')}</div>`).join('')}</div><div class="small" style="max-width:340px">Séquence : ${T.seq.map((s,i)=>i<T.level?`<b style="color:var(--gold)">${s+1}</b>`:s+1).join(', ')}</div><button class="btn alt" style="padding:10px;font-size:15px" onclick="testWin()">Voir la victoire</button><button class="btn alt" onclick="testQuit()">Quitter</button>`)}
+function tFlash(i,ni){const k=nt(T.mel[ni]);tone(k.f,0,k.d*T.u/1000);const c=$('#tc'+i);if(!c)return;c.style.transition='none';c.style.background='#fff';c.offsetHeight;c.style.transition='background .55s ease-out';c.style.background=''}
+function testRound(L){T.level=L;T.prog=0;T.ph='show';testDraw();pill('Écoute… '+L);
+ for(let i=0;i<L;i++)T.tm.push(setTimeout(()=>tFlash(T.seq[i],i),800+offs(T.mel,T.u,i)));
+ T.tm.push(setTimeout(()=>{T.ph='play';pill(`À toi ! 0/${L}`)},800+offs(T.mel,T.u,L)+250))}
+function testTap(i){if(!T||T.ph!=='play')return;const ni=T.prog;
+ if(i!==T.seq[ni])return testEnd(false);
+ tFlash(i,ni);T.prog++;pill(`À toi ! ${T.prog}/${T.level}`);
+ if(T.prog>=T.level){T.score=T.level;T.ph='wait';if(T.level>=T.seq.length)return testEnd(true);T.tm.push(setTimeout(()=>testRound(T.level+1),1000))}}
+function testEnd(win){T.ph='over';pill();if(win){testDraw();pill('Victoire !');T.seq.forEach((s,i)=>T.tm.push(setTimeout(()=>tFlash(s,i),400+offs(T.mel,T.u,i))));T.tm.push(setTimeout(testResult,800+offs(T.mel,T.u,T.seq.length)))}else{tone(110,true);buzz();testResult()}}
+function testWin(){T.tm.forEach(clearTimeout);T.score=T.seq.length;testEnd(true)}
+function testResult(){const win=T.score>=T.seq.length;pill();show(`<div class="card"><h2>${win?'Mélodie complète !':'Oups, fausse note !'}</h2><div class="score">${T.score}</div><button class="btn" onclick="testStart(1)">Rejouer</button><button class="btn alt" onclick="testQuit()">Quitter</button></div>`)}
+function testQuit(){if(T)T.tm.forEach(clearTimeout);T=null;home()}
+
+/* ---------- neige qui passe d'un écran à l'autre à la fin de la partie ---------- */
+let lastSnow=0,sn=null;
+const rowOf=(n,s)=>{let k=0;for(let r=0;r<LAY[n].length;r++){k+=LAY[n][r];if(s<k)return r}return 0};
+function snowStart(){if(slot<0||!G.n)return;if(sn){sn.on=true;sn.t0=performance.now();return}
+ const fall=4.5,delay=rowOf(G.n,slot)*fall*1000;
+ const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';document.body.appendChild(c);
+ const x=c.getContext('2d');
+ sn={on:true,t0:performance.now(),last:performance.now(),fl:[],acc:0};
+ const loop=now=>{if(!sn)return;const dt=Math.min(.05,(now-sn.last)/1000);sn.last=now;
+  const W=innerWidth,H=innerHeight;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  if(sn.on&&now-sn.t0>delay){sn.acc+=dt*28*W/390;while(sn.acc>=1){sn.acc--;sn.fl.push({x:Math.random(),y:-8,r:1.5+Math.random()*3.5,v:1/(fall+Math.random()*2.5),a:.55+Math.random()*.45,sw:8+Math.random()*18,p:Math.random()*6.28,f:.5+Math.random()})}}
+  x.clearRect(0,0,W,H);sn.fl=sn.fl.filter(f=>{f.y+=f.v*H*dt;return f.y<H+12});x.fillStyle='#fff';
+  sn.fl.forEach(f=>{const px=f.x*W+Math.sin(f.p+now/1000*f.f)*f.sw;x.globalAlpha=f.a*.25;x.beginPath();x.arc(px,f.y,f.r*2.4,0,6.28);x.fill();x.globalAlpha=f.a;x.beginPath();x.arc(px,f.y,f.r,0,6.28);x.fill()});
+  if(!sn.on&&!sn.fl.length){c.remove();sn=null;return}
+  requestAnimationFrame(loop)};
+ requestAnimationFrame(loop)}
+function snowStop(){if(sn)sn.on=false}
+
+/* ---------- code secret (mode test) : haut, haut, bas, bas, gauche, droite, gauche, droite ---------- */
+let sw0=null,sq=[],lastSw=0;
+function secret(d){if(!ui.querySelector('h1')){sq=[];return}sq=[...sq,d].slice(-8);if(sq.join('')==='UUDDLRLR'){sq=[];testMenu()}}
+addEventListener('pointerdown',e=>{sw0=[e.clientX,e.clientY]},true);
+addEventListener('pointerup',e=>{if(!sw0)return;const dx=e.clientX-sw0[0],dy=e.clientY-sw0[1];sw0=null;if(Math.max(Math.abs(dx),Math.abs(dy))<40)return;lastSw=Date.now();secret(Math.abs(dx)>Math.abs(dy)?(dx<0?'L':'R'):(dy<0?'U':'D'))},true);
+addEventListener('click',e=>{if(Date.now()-lastSw<400){e.stopPropagation();e.preventDefault()}},true);
+addEventListener('keydown',e=>{const d={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R'}[e.key];if(d)secret(d)});
+
+/* ---------- démarrage ---------- */
+/* ---------- écran toujours allumé (Wake Lock) ---------- */
+let awake=null,awakeBusy=false;
+async function keepAwake(){if(awake||awakeBusy||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;awakeBusy=true;
+ try{awake=await navigator.wakeLock.request('screen');awake.addEventListener('release',()=>{awake=null})}catch(e){awake=null}awakeBusy=false}
+document.addEventListener('visibilitychange',keepAwake);addEventListener('pointerdown',keepAwake);keepAwake();
+setBg(1);let bgT;addEventListener('resize',()=>{clearTimeout(bgT);bgT=setTimeout(()=>setBg(bgSeed),150)});
+const FIREBASE_CONFIG={apiKey:"AIzaSyD9bHU9iBkxm4Dw1fMpk0LQKkKQlygtxfQ",authDomain:"jingletree.firebaseapp.com",projectId:"jingletree",storageBucket:"jingletree.firebasestorage.app",messagingSenderId:"283164180680",appId:"1:283164180680:web:12db0b25ee5133b85565fd"};
+try{firebase.initializeApp(FIREBASE_CONFIG);db=firebase.firestore();home()}catch(e){show('<div class="card">Connexion impossible : vérifie ta connexion internet et recharge la page.</div>')}
+</script></body></html>
