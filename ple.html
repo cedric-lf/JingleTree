@@ -955,7 +955,7 @@ const F={C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,C5:523.
 const MELS=[{n:'Jingle Bells',u:240,s:'E5:2 E5:2 E5:4 E5:2 E5:2 E5:4 E5:2 G5:2 C5:3 D5:1 E5:8 F5:2 F5:2 F5:3 F5:1 F5:2 E5:2 E5:2 E5:1 E5:1 D5:2 D5:2 E5:2 D5:4 G5:6'},{n:'Douce nuit',u:300,s:'G4:3 A4:1 G4:2 E4:6 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 B4:6 C5:4 C5:2 G4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 F5:3 D5:1 B4:2 C5:6 E5:2 C5:2 G4:2 E4:2 G4:3 F4:1 D4:2 C4:8'},{n:'Merry Christmas',u:200,s:'G4:2 C5:2 C5:1 D5:1 C5:1 B4:1 A4:2 A4:2 A4:2 D5:2 D5:1 E5:1 D5:1 C5:1 B4:2 G4:2 G4:2 E5:2 E5:1 F5:1 E5:1 D5:1 C5:2 A4:2 G4:1 G4:1 A4:2 D5:2 B4:2 C5:6'}];
 const mel=()=>MELS[G.mel||0].s.split(' ');
 const nt=t=>{const p=t.split(':');return{f:F[p[0]],d:+p[1]||2}};
-const offs=(tk,u,L)=>tk.slice(0,L).reduce((a,t)=>a+nt(t).d*u,0);
+const offs=(tk,u,L)=>{let a=0;for(let i=0;i<L;i++)a+=nt(tk[i%tk.length]).d*u;return a};
 const NAMES=['Gremlins','Grinch','Mogwaïs','Goonies','McCallisters','Ewoks','Minions','McClanes','Yippee-Ki-Yay','Scrooge','Casse-Noisettes','Rudolph','Yétis'];
 const LAY={2:[1,1],3:[1,2],4:[1,2,1],5:[1,2,2],6:[1,2,3]};
 const WIDE=(n,ri)=>ri===LAY[n].length-1&&(n===2||n===4||n===5);
@@ -987,7 +987,7 @@ function shade(h,k){const n=parseInt(h.slice(1),16);return'#'+[16,8,0].map(b=>Ma
 function paintBauble(n){const c=n>=0?palOf(n):'#d62839',d=n>=0?shade(c,.62):'#9d1b2a',r=document.documentElement.style;r.setProperty('--bb',c);r.setProperty('--bbd',d)}
 function flash(n,hold){const f=$('#fl');f.style.background=n>=0?palOf(n):'#fff';f.style.transition='none';f.style.opacity='.95';f.offsetHeight;if(!hold){f.style.transition='opacity .55s ease-out';f.style.opacity='0'}}
 function unflash(){const f=$('#fl');f.style.transition='opacity .3s ease-out';f.style.opacity='0'}
-function blink(s,i,hold){if(s===slot){const k=nt(mel()[i]);tone(k.f,0,k.d*MELS[G.mel||0].u/1000);flash(s,hold)}}
+function blink(s,i,hold){if(s===slot){const k=nt(mel()[i%mel().length]);tone(k.f,0,k.d*MELS[G.mel||0].u/1000);flash(s,hold)}}
 
 /* ---------- écrans ---------- */
 let lobbyHtml='';
@@ -1020,11 +1020,9 @@ async function syncClock(){if(clkOk||clkBusy||!code)return;clkBusy=true;const c=
   if(best&&best.rtt<3000){clk=best.off;clkOk=true}}catch(e){}
  clkBusy=false}
 function leave(){metroStop();paintBauble(-1);unflash();snowStop();lastSnow=0;unsubs.forEach(u=>u());unsubs=[];code=null;isHost=false;G={};P={};slot=-1;lastRid=0;lastPhase='';seen={};HS={};cnt=0}
-async function nameTaken(t){const k=t.toLowerCase();try{const[a,b]=await Promise.all([db.collection('scores').limit(500).get(),db.collection('games').limit(200).get()]);
- return a.docs.some(d=>String(d.data().team).toLowerCase()===k)||b.docs.some(d=>{const v=d.data();return v.phase!=='over'&&Date.now()-(v.ts||0)<10800000&&String(v.team).toLowerCase()===k})}catch(e){return false}}
 async function cancelGame(){const c=code,ids=Object.keys(P);leave();home();try{await Promise.all(ids.map(id=>db.doc(`games/${c}/players/${id}`).delete()));await db.doc('games/'+c).delete()}catch(e){}}
 async function leaveGame(){const c=code;leave();home();try{await db.doc(`games/${c}/players/${ME}`).delete()}catch(e){}}
-async function createGame(){unlock();const team=$('#tn').value.trim();if(!team){$('#hm').textContent='Donne un nom à ton équipe, ou tire le dé.';return}if(await nameTaken(team)){$('#hm').textContent='Ce nom d’équipe existe déjà, choisis-en un autre.';return}leave();const A='ABCDEFGHJKLMNPQRSTUVWXYZ';code=Array.from({length:4},()=>A[(Math.random()*A.length)|0]).join('');isHost=true;
+async function createGame(){unlock();const team=$('#tn').value.trim();if(!team){$('#hm').textContent='Donne un nom à ton équipe, ou tire le dé.';return}leave();const A='ABCDEFGHJKLMNPQRSTUVWXYZ';code=Array.from({length:4},()=>A[(Math.random()*A.length)|0]).join('');isHost=true;
  await gref().set({host:ME,team,phase:'lobby',mel:0,ts:Date.now()});await pref(ME).set({joined:Date.now(),name:team});watch();syncClock()}
 async function joinGame(){unlock();const c=$('#cd').value.trim().toUpperCase();if(c.length!==4)return joinForm('Le code a 4 lettres.');
  try{const g=await db.doc('games/'+c).get();if(!g.exists)return joinForm('Partie introuvable.');if(g.data().phase!=='lobby')return joinForm('Cette partie a déjà commencé.');
@@ -1042,7 +1040,7 @@ function lobby(){const n=Object.keys(P).length;if(slot===-2)return;pill();
  showLobby(`<div class="card"><h2>${esc(G.team||'')}</h2><div class="small">Code de la partie</div><div class="code">${code}</div>${isHost?`<div class="qr">${qrSvg()}</div><div class="small">Ou scannez ce QR code avec l’appareil photo</div>`:''}<div>${n} joueur${n>1?'s':''} connecté${n>1?'s':''} (2 à 6)</div>${isHost?`<select onchange="gref().update({mel:+this.value})">${MELS.map((m,i)=>`<option value="${i}" ${i===(G.mel||0)?'selected':''}>${m.n}</option>`).join('')}</select>`:`<div class="small">${MELS[G.mel||0].n}</div>`}${isHost?`<button class="btn" ${n<2?'disabled':''} onclick="toLayout()">Placer les téléphones</button><button class="btn alt" onclick="cancelGame()">Annuler la partie</button>`:'<div class="small">En attente du chef d’orchestre…</div><button class="btn alt" onclick="leaveGame()">Quitter</button>'}</div>`)}
 function toLayout(){const ids=Object.keys(P).sort((a,b)=>P[a].joined-P[b].joined),n=ids.length;if(n<2||n>6)return;
  const perm=ids.map((_,i)=>i).sort(()=>Math.random()-.5);
- const seq=mel().map(()=>(Math.random()*n)|0),slots={};ids.forEach((id,i)=>slots[id]=perm[i]);
+ const seq=Array.from({length:500},()=>(Math.random()*n)|0),slots={};ids.forEach((id,i)=>slots[id]=perm[i]);
  gref().update({phase:'layout',n,slots,seq})}
 let metro=null;
 function metroStop(){if(metro){clearInterval(metro.id);metro=null}}
@@ -1069,13 +1067,13 @@ function buzz(){try{if(navigator.vibrate){navigator.vibrate(1000);return}}catch(
  try{let l=$('#hp');if(!l){l=document.createElement('label');l.id='hp';l.style.cssText='position:fixed;left:-99px;top:0;opacity:0';l.innerHTML='<input type="checkbox" switch>';document.body.appendChild(l)}
  let n=0;const t=setInterval(()=>{l.click();if(++n>=14)clearInterval(t)},70)}catch(e){}}
 async function over(){pill();setBg(slot+3);if(G.win){const tk=mel(),u=MELS[G.mel||0].u;let base=400;if(G.fa&&clkOk){const b=G.fa-serverNow();if(b>-3000&&b<4000)base=b}
-  G.seq.forEach((s,i)=>{const d=base+offs(tk,u,i);if(d<-150)return;setTimeout(()=>blink(s,i),Math.max(0,d))})}else{tone(110,true);buzz()}
+  G.seq.slice(0,tk.length).forEach((s,i)=>{const d=base+offs(tk,u,i);if(d<-150)return;setTimeout(()=>blink(s,i),Math.max(0,d))})}else{tone(110,true);buzz()}
  show(`<div class="card"><h2>${G.win?'🎉 Mélodie complète !':'Oups, fausse note !'}</h2><div class="small">${esc(G.team)} · ${esc(MELS[G.mel||0].n)}</div><div class="score">${G.score}</div><div id="sl" class="small">Chargement des scores…</div><button class="btn" onclick="home()">Accueil</button></div>`);
  await new Promise(r=>setTimeout(r,900));const m=G.mel||0;const el=$('#sl');if(el){el.innerHTML='<b style="display:block;margin-bottom:14px">Meilleurs scores</b><div id="sl2"></div>';loadScores(m)}}
 
 const downs=new Set(),lift=e=>{if(downs.delete(e.pointerId)&&!downs.size)unflash()};
 addEventListener('pointerup',lift);addEventListener('pointercancel',lift);addEventListener('blur',()=>{downs.clear();unflash()});
-addEventListener('pointerdown',e=>{unlock();if(G.phase==='play'&&slot>=0&&HS.phase!=='over'&&!e.target.closest('button')){downs.add(e.pointerId);blink(slot,Math.min(lp,mel().length-1),true);lp++;cnt++;pref(ME).update({tap:{c:cnt,t:serverNow()}}).catch(()=>{})}});
+addEventListener('pointerdown',e=>{unlock();if(G.phase==='play'&&slot>=0&&HS.phase!=='over'&&!e.target.closest('button')){downs.add(e.pointerId);blink(slot,lp,true);lp++;cnt++;pref(ME).update({tap:{c:cnt,t:serverNow()}}).catch(()=>{})}});
 
 /* ---------- noms aléatoires + mode test (1 seul écran, sans réseau) ---------- */
 function dice(b){if(b){b.classList.remove('roll');void b.offsetWidth;b.classList.add('roll')}const i=$('#tn');let n;do{n=NAMES[(Math.random()*NAMES.length)|0]}while(n===i.value&&NAMES.length>1);i.value=n}
